@@ -6,7 +6,6 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
   issues: write
 
 jobs:
@@ -22,20 +21,13 @@ jobs:
       - name: Check upstream version and routes
         id: watch
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           UPSTREAM_JS_URL: ${{ vars.WEIBO_UPSTREAM_JS_URL }}
           UPSTREAM_CONF_URL: ${{ vars.WEIBO_UPSTREAM_CONF_URL }}
-        run: node tools/watch-weibo-upstream.cjs
-
-      - name: Commit updated baseline
-        if: steps.watch.outputs.changed == 'true' || hashFiles('.github/weibo-upstream-state.json') != ''
         run: |
-          if ! git diff --quiet .github/weibo-upstream-state.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add .github/weibo-upstream-state.json
-            git commit -m "chore(weibo): update upstream watch baseline"
-            git push
-          fi
+          LAST_ISSUE_JSON=$(gh issue list --state all --search "微博上游脚本更新" --limit 1 --json title,body)
+          export LAST_ISSUE_JSON
+          node tools/watch-weibo-upstream.cjs
 
       - name: Open notification issue
         if: steps.watch.outputs.changed == 'true'

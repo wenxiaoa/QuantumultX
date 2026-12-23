@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const UA = 'Quantumult%20X/1.5.5';
-const STATE_PATH = path.resolve(__dirname, '../.github/weibo-upstream-state.json');
+const DEFAULT_BASELINE_VERSION = '0.1.61';
 const REPORT_PATH = path.resolve(__dirname, '../.github/weibo-upstream-report.md');
 
 function extractVersion(jsText) {
@@ -32,6 +32,24 @@ function extractRoutes(confText) {
     .sort();
 }
 
+function parseLastIssue(raw) {
+  if (!raw) return { version: DEFAULT_BASELINE_VERSION, routes: [] };
+  try {
+    const list = JSON.parse(raw);
+    const latest = Array.isArray(list) ? list[0] : null;
+    if (!latest) return { version: DEFAULT_BASELINE_VERSION, routes: [] };
+    const titleVer = (latest.title || '').match(/(\d+\.\d+\.\d+)/)?.[1] || DEFAULT_BASELINE_VERSION;
+    const routesMatch = (latest.body || '').match(/<!--\s*routes:(\[[\s\S]*?\])\s*-->/);
+    let routes = [];
+    if (routesMatch) {
+      try { routes = JSON.parse(routesMatch[1]); } catch (_) { routes = []; }
+    }
+    return { version: titleVer, routes: Array.isArray(routes) ? routes : [] };
+  } catch (_) {
+    return { version: DEFAULT_BASELINE_VERSION, routes: [] };
+  }
+}
+
 async function fetchText(url) {
   const res = await fetch(url, { headers: { 'User-Agent': UA } });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -46,13 +64,10 @@ async function main() {
     return;
   }
 
-  const prev = fs.existsSync(STATE_PATH)
-    ? JSON.parse(fs.readFileSync(STATE_PATH, 'utf8'))
-    : { version: null, routes: [] };
-
+  const prev = parseLastIssue(process.env.LAST_ISSUE_JSON || '');
   let nextVersion = prev.version;
   let latestNotes = null;
-  let nextRoutes = Array.isArray(prev.routes) ? prev.routes : [];
+  let nextRoutes = prev.routes;
 
   if (jsUrl) {
     const jsText = await fetchText(jsUrl);
@@ -71,33 +86,23 @@ async function main() {
     if (parsed.length > 0) nextRoutes = parsed;
   }
 
-  const prevSet = new Set(Array.isArray(prev.routes) ? prev.routes : []);
+  const prevSet = new Set(prev.routes);
   const nextSet = new Set(nextRoutes);
-  const addedRoutes = nextRoutes.filter(r => !prevSet.has(r));
-  const removedRoutes = [...prevSet].filter(r => !nextSet.has(r));
+  const addedRoutes = prev.routes.length > 0 ? nextRoutes.filter(r => !prevSet.has(r)) : [];
+  const removedRoutes = prev.routes.length > 0 ? [...prevSet].filter(r => !nextSet.has(r)) : [];
 
   const versionChanged = nextVersion !== prev.version;
-  const routesChanged = prev.routes.length > 0 && (addedRoutes.length > 0 || removedRoutes.length > 0);
-  const initialRoutes = prev.routes.length === 0 && nextRoutes.length > 0;
+  const routesChanged = addedRoutes.length > 0 || removedRoutes.length > 0;
 
   if (!versionChanged && !routesChanged) {
-    if (initialRoutes) {
-      fs.writeFileSync(STATE_PATH, JSON.stringify({
-        version: nextVersion,
-        routes: nextRoutes,
-        checkedAt: new Date().toISOString(),
-      }, null, 2) + '\n');
-      console.log(`Initialized baseline routes (${nextRoutes.length}) for version ${nextVersion}.`);
-    } else {
-      console.log(`No upstream changes detected (version ${nextVersion}, ${nextRoutes.length} routes).`);
-    }
+    console.log(`No upstream changes detected (version ${nextVersion}, ${nextRoutes.length} routes).`);
     return;
   }
 
   const lines = [
-    `## 上游微博脚本更新提醒`,
+    '## 上游微博脚本更新提醒',
     '',
-    `- 版本变化：\`${prev.version || '未知'}\` -> \`${nextVersion || '未知'}\``,
+    `- 版本变化：\`${prev.version}\` -> \`${nextVersion}\``,
     `- 检查时间：${new Date().toISOString()}`,
   ];
 
@@ -116,15 +121,14 @@ async function main() {
     for (const r of removedRoutes) lines.push(`- \`${r}\``);
   }
 
-  lines.push('', '> 本提醒仅用于通知人工评估，不会自动修改 `Weibo/weibo.js` 或 `WeiboAds.conf`。');
+  lines.push(
+    '',
+    '> 本提醒仅用于通知人工评估，不会自动修改 `Weibo/weibo.js` 或 `WeiboAds.conf`。',
+    '',
+    `<!-- routes:${JSON.stringify(nextRoutes)} -->`
+  );
 
   fs.writeFileSync(REPORT_PATH, lines.join('\n') + '\n');
-  fs.writeFileSync(STATE_PATH, JSON.stringify({
-    version: nextVersion,
-    routes: nextRoutes,
-    checkedAt: new Date().toISOString(),
-  }, null, 2) + '\n');
-
   if (process.env.GITHUB_OUTPUT) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `changed=true\nversion=${nextVersion || 'unknown'}\n`);
   }
