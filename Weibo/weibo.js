@@ -1,5 +1,5 @@
 /*
- * Weibo Cleaner 1.0.3 — Quantumult X, wenxiaoa/QuantumultX
+ * Weibo Cleaner 1.0.4 — Quantumult X, wenxiaoa/QuantumultX
  * Interface coverage and filtering criteria informed by ddgksf2013 and zmqcherish.
  * Reference: https://github.com/ddgksf2013/Rewrite/blob/master/AdBlock/WeiboAds.conf
  * Reimplemented with explicit dispatch, validated settings and original-body fallback.
@@ -7,7 +7,7 @@
  */
 (function () {
   'use strict';
-  const VERSION = '1.0.3';
+  const VERSION = '1.0.4';
   // Compatibility defaults preserve the reference's EFFECTIVE behaviour, not its stale comments.
   const DEFAULTS = Object.freeze({
     enabled: true, debug: false,
@@ -20,7 +20,8 @@
     removeSearchWindow: true, simplifySearch: true, simplifyProfile: true,
     removeNoticeTips: true, removeVideoLimit: true, removeCommonStruct: true,
     removeHomeExtend: true, removeSidebarCards: true, removeUnfollowTopic: true,
-    removeUnusedPart: true, skinPreview: true,
+    removeUnusedPart: true, clearVideoChannels: true, hideHomeRecommendTab: true,
+    skinPreview: true,
     profileSkin1: null, profileSkin2: null, tabIconVersion: 0, tabIconPath: '',
     blockIds: [],
   });
@@ -356,11 +357,42 @@
       if (object(item)) { item.version = cfg.tabIconVersion; item.downloadlink = cfg.tabIconPath; }
     });
   }
+  function isRecommendTab(item) {
+    if (!object(item)) return false;
+    const labels = [item.title, item.name, item.navigation_title, item.tab_title, item.page_title];
+    if (labels.some(v => v === '推荐' || v === '热门')) return true;
+    const types = [item.pageDataType, item.type, item.tab_type, item.tabKey];
+    return types.some(v => typeof v === 'string' && /^(?:home_?)?(?:recommend|hot)$/i.test(v));
+  }
+  function videoChannels(data, cfg) {
+    if (cfg.clearVideoChannels) {
+      if (Array.isArray(data.channels)) data.channels = [];
+      if (Array.isArray(data.channel_list)) data.channel_list = [];
+      if (object(data.data)) {
+        if (Array.isArray(data.data.channels)) data.data.channels = [];
+        if (Array.isArray(data.data.channel_list)) data.data.channel_list = [];
+      }
+      if (object(data.channelInfo) && Array.isArray(data.channelInfo.channels)) data.channelInfo.channels = [];
+    }
+    video(data, cfg);
+  }
   const HANDLERS = {
     cards, timeline, mainTab, topicMain, topic, searchMain, search, messages, page,
-    detail, comments, profile, container, user, video,
+    detail, comments, profile, container, user, video, videoChannels,
     sidebar(data, cfg) { if (cfg.removeSidebarCards && Array.isArray(data.items)) data.items = data.items.filter(x => x?.category !== 'card'); },
-    groups(data, cfg) { if (cfg.removeHomeExtend) erase(data, ['homeExtend', 'home_extend']); },
+    groups(data, cfg) {
+      if (cfg.removeHomeExtend) erase(data, ['homeExtend', 'home_extend']);
+      if (cfg.hideHomeRecommendTab) {
+        if (Array.isArray(data.pageDatas)) {
+          const kept = data.pageDatas.filter(item => !isRecommendTab(item));
+          if (kept.length > 0) data.pageDatas = kept;
+        }
+        if (Array.isArray(data.tabs)) {
+          const kept = data.tabs.filter(item => !isRecommendTab(item));
+          if (kept.length > 0) data.tabs = kept;
+        }
+      }
+    },
     remind(data) { Object.assign(data, { bubble_dismiss_time: 0, exist_remind: false, image_dismiss_time: 0, image: '', tag_image_english: '', tag_image_english_dark: '', tag_image_normal: '', tag_image_normal_dark: '' }); },
     checkin(data) { data.show = 0; },
     live(data, cfg) { if (cfg.removeLiveMedia) data.data = {}; },
@@ -399,7 +431,8 @@
     route('topic-main-alt', 'container_timeline_topic', 'topicMain'),
     route('main', 'statuses/container_timeline(?:_hot|_unread)?|guest/container_timeline_hot|flowlist|statuses/variety', 'mainTab'),
     route('detail', 'statuses/extend', 'detail'),
-    route('video', 'statuses/video_mixtimeline|video/tiny_stream_video_list|video/tiny_stream_mid_detail|video/flow_stream(?:_cache)?|video/home_channels', 'video'),
+    route('video-channels', 'video/home_channels', 'videoChannels'),
+    route('video', 'statuses/video_mixtimeline|video/tiny_stream_video_list|video/tiny_stream_mid_detail|video/flow_stream(?:_cache)?', 'video'),
     route('topic', 'statuses/unread_topic_timeline', 'topic'),
     route('topic-alt', 'unread_topic_timeline', 'topic'),
     route('profile', 'profile/me', 'profile'),

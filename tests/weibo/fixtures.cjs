@@ -38,4 +38,6 @@ module.exports = [
  ['unread-timeline',api('statuses/container_timeline_unread'),{statuses:[{promotion:{type:'ad'}},{id:2}]},{statuses:[{id:2}]}],
  ['video-flow',api('video/flow_stream'),{next_video:{id:9},items:[{data:{mblog:{mblogtypename:'热推'}}},{data:{mblog:{id:3,video_info:{shopping:1,next_video:2}}}}]},{items:[{data:{mblog:{id:3,video_info:{}}}}]}],
  ['build-comments',api('comments/build_comments'),{datas:[{type:1,adType:'广告'},{type:0,text:'ok'}]},{datas:[{type:0,text:'ok'}]}],
+ ['video-channels',api('video/home_channels'),{channels:[{title:'推荐'},{title:'短剧'},{title:'播客'}],data:{channels:[{title:'推荐'}]}},{channels:[],data:{channels:[]}}],
+ ['groups-hide-recommend',api('groups/allgroups/v2'),{pageDatas:[{pageDataType:'homeExtend',navigation_title:'关注'},{pageDataType:'homeRecommend',navigation_title:'推荐'}]},{pageDatas:[{pageDataType:'homeExtend',navigation_title:'关注'}]}],
 ];

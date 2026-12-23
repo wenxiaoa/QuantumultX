@@ -14,7 +14,7 @@
 
 `https://raw.githubusercontent.com/wenxiaoa/QuantumultX/master/Weibo/WeiboAds.list`
 
-脚本固定版本：`https://raw.githubusercontent.com/wenxiaoa/QuantumultX/master/Weibo/releases/v1.0.2.js`
+脚本固定版本：`https://raw.githubusercontent.com/wenxiaoa/QuantumultX/master/Weibo/releases/v1.0.4.js`
 源码：`https://raw.githubusercontent.com/wenxiaoa/QuantumultX/master/Weibo/weibo.js`
 
 启用 QX 重写与 MITM，安装并信任证书，关闭“兼容性增强”。必须同时启用分流订阅，其中 `adstrategy.biz.weibo.com` 的 `reject` 规则负责拦截微博广告策略接口；`sdkapp.uve.weibo.com` 直连仅指定连接策略，匹配的广告 API 路径仍由重写处理。避免与其他微博改写重复启用。
@@ -23,7 +23,7 @@
 
 默认兼容原配置实际脚本的强力净化范围。详情、评论区、搜索推荐、个人页、国际版热搜等都有独立开关。通过 QX 脚本设置写入 `$prefs` 键 `weibo.cleaner.settings`，JSON 布尔字段沿用原脚本字段名；例如 `{"removeRelateItem":false,"simplifySearch":false}`。未设置时使用默认值。
 
-支持字段包括：`enabled`、`debug`、`removeHomeVip`、`removeHomeCreatorTask`、`removeRelate`、`removeGood`、`removeFollow`、`modifyMenus`、`removeRelateItem`、`removeRecommendItem`、`removeRewardItem`、`removeLiveMedia`、`removeNextVideo`、`removePinedTrending`、`removeInterestFriendInTopic`、`removeInterestTopic`、`removeInterestUser`、`removeLvZhou`、`removeSearchWindow`、`simplifySearch`、`simplifyProfile`、`removeNoticeTips`、`removeVideoLimit`、`removeCommonStruct`、`removeHomeExtend`、`removeSidebarCards`、`removeUnfollowTopic`、`removeUnusedPart`、`skinPreview`。`menus` 可按菜单类型单独设布尔值；`blockIds` 可填用户数字 ID 字符串数组。
+支持字段包括：`enabled`、`debug`、`removeHomeVip`、`removeHomeCreatorTask`、`removeRelate`、`removeGood`、`removeFollow`、`modifyMenus`、`removeRelateItem`、`removeRecommendItem`、`removeRewardItem`、`removeLiveMedia`、`removeNextVideo`、`removePinedTrending`、`removeInterestFriendInTopic`、`removeInterestTopic`、`removeInterestUser`、`removeLvZhou`、`removeSearchWindow`、`simplifySearch`、`simplifyProfile`、`removeNoticeTips`、`removeVideoLimit`、`removeCommonStruct`、`removeHomeExtend`、`removeSidebarCards`、`removeUnfollowTopic`、`removeUnusedPart`、`clearVideoChannels`、`hideHomeRecommendTab`、`skinPreview`。`menus` 可按菜单类型单独设布尔值；`blockIds` 可填用户数字 ID 字符串数组。
 
 只有明确广告标记会被当作信息流广告。搜索精简、推荐移除、皮肤预览等会改变非广告界面内容，均可单独关闭。原实现中实际生效的评论相关推荐删除默认保留为开启，并提供可靠开关。视频续播删除默认关闭。
 
