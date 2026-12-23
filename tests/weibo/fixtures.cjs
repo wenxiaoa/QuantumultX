@@ -34,4 +34,8 @@ module.exports = [
  ['intlSearch','https://weibointl.api.weibo.cn/portal.php?a=search_topic',{data:{search_topic:{cards:[{type:'searchtop'},{type:'normal'}]},trending_topic:{}}},{data:{search_topic:{cards:[{type:'normal'}]}}}],
  ['intlSearchInfo',intl('get_searching_info'),{data:{word:'ad'}},{data:{expiration_time:'86400',cards:[{tip:'搜索微博',word:''}]},info:'',retcode:0}],
  ['intlFeedTopic',intl('search_topic'),{data:[{ad:1}]},{data:[],info:'',retcode:0,ext:{search_hot_simple:{title:'热门搜索',desc:'',more:'更多热搜'},search_hot:{title:'微博热搜榜',desc:'实时热点，每分钟更新一次',more:''},search_city:{title:'同城热点',desc:'',more:''}}}],
+ ['hot-timeline',api('statuses/container_timeline_hot'),{loadedInfo:{headers:[1]},items:[{data:{mblogtypename:'广告'}},{data:{id:1}}]},{loadedInfo:{},items:[{data:{id:1}}]}],
+ ['unread-timeline',api('statuses/container_timeline_unread'),{statuses:[{promotion:{type:'ad'}},{id:2}]},{statuses:[{id:2}]}],
+ ['video-flow',api('video/flow_stream'),{next_video:{id:9},items:[{data:{mblog:{mblogtypename:'热推'}}},{data:{mblog:{id:3,video_info:{shopping:1,next_video:2}}}}]},{items:[{data:{mblog:{id:3,video_info:{}}}}]}],
+ ['build-comments',api('comments/build_comments'),{datas:[{type:1,adType:'广告'},{type:0,text:'ok'}]},{datas:[{type:0,text:'ok'}]}],
 ];

@@ -1,5 +1,5 @@
 /*
- * Weibo Cleaner 1.0.2 — Quantumult X, wenxiaoa/QuantumultX
+ * Weibo Cleaner 1.0.3 — Quantumult X, wenxiaoa/QuantumultX
  * Interface coverage and filtering criteria informed by ddgksf2013 and zmqcherish.
  * Reference: https://github.com/ddgksf2013/Rewrite/blob/master/AdBlock/WeiboAds.conf
  * Reimplemented with explicit dispatch, validated settings and original-body fallback.
@@ -7,20 +7,20 @@
  */
 (function () {
   'use strict';
-  const VERSION = '1.0.2';
+  const VERSION = '1.0.3';
   // Compatibility defaults preserve the reference's EFFECTIVE behaviour, not its stale comments.
   const DEFAULTS = Object.freeze({
     enabled: true, debug: false,
     removeHomeVip: true, removeHomeCreatorTask: true,
     removeRelate: true, removeGood: true, removeFollow: true,
     modifyMenus: true, removeRelateItem: true, removeRecommendItem: true,
-    removeRewardItem: true, removeLiveMedia: true, removeNextVideo: false,
-    removePinedTrending: true, removeInterestFriendInTopic: false,
-    removeInterestTopic: false, removeInterestUser: true, removeLvZhou: true,
+    removeRewardItem: true, removeLiveMedia: true, removeNextVideo: true,
+    removePinedTrending: true, removeInterestFriendInTopic: true,
+    removeInterestTopic: true, removeInterestUser: true, removeLvZhou: true,
     removeSearchWindow: true, simplifySearch: true, simplifyProfile: true,
     removeNoticeTips: true, removeVideoLimit: true, removeCommonStruct: true,
-    removeHomeExtend: true, removeSidebarCards: true, removeUnfollowTopic: false,
-    removeUnusedPart: false, skinPreview: true,
+    removeHomeExtend: true, removeSidebarCards: true, removeUnfollowTopic: true,
+    removeUnusedPart: true, skinPreview: true,
     profileSkin1: null, profileSkin2: null, tabIconVersion: 0, tabIconPath: '',
     blockIds: [],
   });
@@ -148,10 +148,16 @@
   }
   function mainTab(data, cfg) {
     erase(data.loadedInfo, ['headers']);
+    erase(data, ['ad', 'advertises', 'trends', 'headers']);
     if (Array.isArray(data.items)) data.items = data.items.filter(item => {
       if (hidden(item?.data, cfg)) return false;
       cleanPost(item?.data, cfg, true);
       return !(item?.category === 'group' && Array.isArray(item.items) && !contains(item.items, 'profile_top'));
+    });
+    if (Array.isArray(data.statuses)) data.statuses = data.statuses.filter(post => {
+      if (hidden(post, cfg) || post?.category === 'group') return false;
+      cleanPost(post, cfg, true);
+      return true;
     });
   }
   function topicMain(data, cfg) {
@@ -244,7 +250,7 @@
   }
   function cleanCommentTree(value, cfg, depth) {
     if (!object(value) || depth > 8) return;
-    for (const key of ['items', 'card_group', 'cards']) {
+    for (const key of ['items', 'card_group', 'cards', 'datas', 'root_comments']) {
       if (Array.isArray(value[key])) {
         value[key] = value[key].filter(item => !commentAd(item, cfg));
         value[key].forEach(item => cleanCommentTree(item, cfg, depth + 1));
@@ -262,6 +268,7 @@
       return labels.includes(value.adType || '') || value.card_type === 6 || value.card_type === 236;
     };
     if (Array.isArray(data.items)) data.items = data.items.filter(item => !remove(item));
+    if (Array.isArray(data.datas)) data.datas = data.datas.filter(item => !(item?.type === 1 || remove(item) || commentAd(item, cfg)));
     // Some newer responses nest the same promotional cards under an item or card group.
     cleanCommentTree(data, cfg, 0);
     if (cfg.removeNoticeTips) delete data.tip_msg;
@@ -315,7 +322,14 @@
       erase(post?.video_info, ['forward_redpacket_info', 'shopping', 'float_info', 'tags']);
       return true;
     });
-    // Conservative opt-in: only remove the explicit next_video field, not the video list itself.
+    if (Array.isArray(data.items)) data.items = data.items.filter(item => {
+      const post = item?.data?.mblog || item?.data || item;
+      if (hidden(post, cfg) || commentAd(item, cfg)) return false;
+      erase(post?.video_info, ['forward_redpacket_info', 'shopping', 'float_info', 'tags']);
+      if (cfg.removeNextVideo) erase(post?.video_info, ['next_video']);
+      return true;
+    });
+    if (Array.isArray(data.cards)) data.cards = data.cards.filter(card => !hidden(card?.mblog, cfg) && !commentAd(card, cfg));
     if (cfg.removeNextVideo) {
       delete data.next_video;
       for (const post of array(data.statuses)) erase(post?.video_info, ['next_video']);
@@ -375,6 +389,7 @@
   function route(id, path, handler) { return { id, pattern: API + '(?:' + path + ')' + end, handler }; }
   const ROUTES = [
     { id: 'comments', pattern: '^https?:\\/\\/api\\.weibo\\.cn\\/\\d\\/statuses\\/container_detail', handler: 'comments' },
+    route('build-comments', 'comments/build_comments', 'comments'),
     route('sidebar', 'ug/checkin/stream', 'sidebar'),
     route('groups', 'groups/allgroups/v\\d+', 'groups'),
     route('anonymous', '\\w{5}/(?:statuses_unread_hot_timeline|timeline)', 'timeline'),
@@ -382,9 +397,9 @@
     route('timeline', 'statuses/(?:unread_)?friends(?:/|_)timeline|statuses/unread_hot_timeline|groups/timeline', 'timeline'),
     route('topic-main', 'statuses/container_timeline_topic', 'topicMain'),
     route('topic-main-alt', 'container_timeline_topic', 'topicMain'),
-    route('main', 'statuses/container_timeline', 'mainTab'),
+    route('main', 'statuses/container_timeline(?:_hot|_unread)?|guest/container_timeline_hot|flowlist|statuses/variety', 'mainTab'),
     route('detail', 'statuses/extend', 'detail'),
-    route('video', 'statuses/video_mixtimeline|video/tiny_stream_video_list|video/tiny_stream_mid_detail', 'video'),
+    route('video', 'statuses/video_mixtimeline|video/tiny_stream_video_list|video/tiny_stream_mid_detail|video/flow_stream(?:_cache)?|video/home_channels', 'video'),
     route('topic', 'statuses/unread_topic_timeline', 'topic'),
     route('topic-alt', 'unread_topic_timeline', 'topic'),
     route('profile', 'profile/me', 'profile'),
@@ -409,6 +424,8 @@
   const BLOCKS = [
     ['suggestions', API + 'statuses/container_positive' + end, 'reject-200'],
     ['push-popup', API + 'push/info' + end, 'reject-200'],
+    ['push-active', API + '(?:guest/)?push/active' + end, 'reject-dict'],
+    ['hometab-dot', API + 'remind/hometab_dot' + end, 'reject-dict'],
     ['interest-tags', API + '(?:[^?]*/)?account/recommend_interesttags' + end, 'reject-dict'],
     ['live-tab', API + '(?:[^?]*/)?media_homelist' + end, 'reject-200'],
     ['search-placeholder', API + '(?:[^?]*/)?finder/searchbarchange' + end, 'reject-200'],
